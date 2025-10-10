@@ -71,5 +71,5 @@ Done in JS in 2023. Runs as a webapp on a local webserver.
 
 I didn't do it in december 2024 as real life took over.
 
-I did them in 2025 in Python, as an exercise to get back into Python dev. Each day the input with the same basename in `2024/data/dXX.in`, I wasn't using `aocd` at first. It also does not use the same common `lib` tools used by other Python years, as I did that later.
+I did them in 2025 in Python, as an exercise to get back into Python dev. Each day looks for the input with the same basename in `2024/data/dXX.in`, I wasn't using `aocd` at first. It also does not use the same common `lib` tools used by other Python years, as I did that later.
 
