@@ -25,7 +25,7 @@ Later on, I decided to build a small frontend app to host them, with a nice UI a
 
 Note that for the latter, your browser may look like it's frozen for a while when running some solutions.
 
-## 2015
+## 2015
 
 - Days 1-19 were done in JS in 2019 when I got stuck on solving that year's puzzles. They expect to run in the dev console on the AoC website. Day 19 is incomplete, but I still have the star. Probably ran some code from reddit.
 - Days 20-25 were done in Python in 2025.
