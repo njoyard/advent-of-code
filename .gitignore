@@ -1,4 +1,8 @@
 __pycache__
+advent.egg-info
+env
+venv
+
 
 */input/*
 !*/input/.gitkeep
