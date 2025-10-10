@@ -1,0 +1,405 @@
+class AOCDay {
+  times = {}
+
+  async getInput() {
+    let { day, dataType } = this
+
+    let response = await fetch(`input/${day}`)
+    let text = await response.text()
+    let lines = text.split('\n')
+
+    if (lines[lines.length - 1] === '') {
+      lines.pop()
+    }
+
+    return this.parseInput(lines)
+  }
+
+  parseInput(input) {
+    return input
+  }
+
+  expectEqual(a, b, msg) {
+    let ja = YAML.stringify(a, 4, 2)
+    let jb = YAML.stringify(b, 4, 2)
+
+    if (ja !== jb) {
+      throw new Error(
+        `Assertion failed${
+          msg ? `: ${msg}` : ''
+        }, expected:\n${jb}\ngot:\n${ja}`
+      )
+    } else {
+      this.log(`Assertion passed${msg ? `: ${msg}` : ''}`)
+    }
+  }
+
+  expectThrows(fn, err, msg) {
+    try {
+      fn()
+      this.expectEqual('No error thrown', `Throw "${err}"`, msg)
+    } catch (e) {
+      this.expectEqual(e.message, err, msg)
+    }
+  }
+
+  log(msg) {
+    if (this._log) {
+      if (typeof msg !== 'string') {
+        msg = YAML.stringify(msg, 4, 2)
+      }
+
+      this._log(msg)
+    }
+  }
+
+  time(id) {
+    let { times } = this
+    let now = performance.now()
+
+    if (id in times) {
+      let timings = times[id]
+      let [start, ...prev] = timings
+      let prevTime = prev.pop() || 0
+
+      timings.push(now - (start + prevTime))
+    } else {
+      times[id] = [now]
+    }
+  }
+
+  async part1(input) {
+    throw new Error('Not implemented')
+  }
+
+  async part2(input) {
+    throw new Error('Not implemented')
+  }
+
+  async run(p1logger, p1report, p2logger, p2report) {
+    let input = await this.getInput()
+    let part1, part2
+
+    this._log = p1logger
+    this.times = {}
+
+    try {
+      let start = performance.now()
+      part1 = { result: await this.part1(input) }
+      part1.time = performance.now() - start
+    } catch (e) {
+      part1 = { error: e }
+    }
+
+    p1report(part1, this.times)
+
+    this._log = p2logger
+    this.times = {}
+
+    try {
+      let start = performance.now()
+      part2 = { result: await this.part2(input) }
+      part2.time = performance.now() - start
+    } catch (e) {
+      part2 = { error: e }
+    }
+
+    p2report(part2, this.times)
+
+    this._log = null
+  }
+}
+
+class NDimensionBoard {
+  data = {}
+  boundaries = []
+  neighbourDeltas = []
+
+  _updateBoundaries(coords) {
+    let { boundaries, neighbourDeltas } = this
+
+    for (let i = 0; i < coords.length; i++) {
+      if (!boundaries[i]) {
+        boundaries[i] = { min: Infinity, max: -Infinity }
+      }
+
+      boundaries[i].min = Math.min(boundaries[i].min, coords[i])
+      boundaries[i].max = Math.max(boundaries[i].max, coords[i])
+    }
+
+    if (neighbourDeltas.length === 0) {
+      let rec = (deltas, numCoords) => {
+        if (numCoords > 0) {
+          for (let delta of [-1, 0, 1]) {
+            rec([...deltas, delta], numCoords - 1)
+          }
+        } else {
+          if (deltas.some((d) => d !== 0)) {
+            neighbourDeltas.push(deltas)
+          }
+        }
+      }
+
+      rec([], coords.length)
+    }
+  }
+
+  set(value, ...coords) {
+    let index = cantors(...coords)
+    if (isNaN(index)) debugger
+    this.data[index] = value
+    this._updateBoundaries(coords)
+  }
+
+  get(...coords) {
+    let index = cantors(...coords)
+    return this.data[index]
+  }
+
+  neighbours(...coords) {
+    let values = []
+    let { neighbourDeltas } = this
+
+    for (let deltas of neighbourDeltas) {
+      let value = this.get(...coords.map((c, i) => c + deltas[i]))
+      if (value !== undefined) {
+        values.push(value)
+      }
+    }
+
+    return values
+  }
+
+  // Returns the first value that matches predicate on a ray starting at
+  // (and excluding) coords, moving by deltas each step. Returns undefined
+  // when the ray finds an empty cell.
+  raycast(...args /* ...coords, ...deltas, predicate */) {
+    let predicate = args.pop()
+    let count = args.length / 2
+    let coords = args.slice(0, count)
+    let deltas = args.slice(count)
+    let value
+
+    do {
+      coords = coords.map((c, i) => c + deltas[i])
+      value = this.get(...coords)
+    } while (value !== undefined && !predicate(value))
+
+    return value
+  }
+
+  count(predicate) {
+    let count = 0
+
+    this.loop((value) => {
+      if (predicate(value)) {
+        count++
+      }
+    })
+
+    return count
+  }
+
+  // Calls callback with (value, ...coords) for each data point
+  // If grow is > 0 then callback gets called outside boundaries as well
+  loop(callback, grow = 0) {
+    let { boundaries } = this
+
+    let rec = (coords, boundaries) => {
+      if (boundaries.length) {
+        let [{ min, max }] = boundaries
+
+        for (let x = min - grow; x <= max + grow; x++) {
+          rec([...coords, x], boundaries.slice(1))
+        }
+      } else {
+        callback(this.get(...coords), ...coords)
+      }
+    }
+
+    rec([], boundaries)
+  }
+
+  // Runs one step of cellular automation, the update function receives
+  // (currentValue, [...neighbourValues]) and returns the new value or
+  // undefined to not do any updates
+  //
+  // Returns the number of updates
+  cellularNeighbours(update, grow = 0) {
+    let updates = []
+
+    this.loop((value, ...coords) => {
+      let newValue = update(this.get(...coords), this.neighbours(...coords))
+
+      if (newValue !== undefined) {
+        updates.push(() => this.set(newValue, ...coords))
+      }
+    }, grow)
+
+    for (let u of updates) {
+      u()
+    }
+
+    return updates.length
+  }
+
+  // Runs one step of cellular automation, the update function receives
+  // (currentValue, [...rays]) and returns the new value of undefined to
+  // not do any updates. The predicate function is passed to raycast.
+  //
+  // Returns the number of updates
+  cellularRaycast(update, directions, raycastPredicate) {
+    let updates = []
+
+    this.loop((value, ...coords) => {
+      let newValue = update(
+        this.get(...coords),
+        directions.map((dir) =>
+          this.raycast(...coords, ...dir, raycastPredicate)
+        )
+      )
+
+      if (newValue !== undefined) {
+        updates.push(() => this.set(newValue, ...coords))
+      }
+    })
+
+    for (let u of updates) {
+      u()
+    }
+
+    return updates.length
+  }
+
+  async draw(mapCoords, styles, delay = 0, shouldSetGrid = true) {
+    await (delay ? pause(delay) : frame())
+
+    if (shouldSetGrid) {
+      let { boundaries } = this
+      let boundariesJSON = JSON.stringify(boundaries)
+
+      if (this.hasSetGrid !== boundariesJSON) {
+        let mins = boundaries.map((b) => b.min)
+        let maxes = boundaries.map((b) => b.max)
+
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+
+        for (let coords of [mins, maxes]) {
+          let [x, y] = mapCoords(...coords)
+          minX = Math.min(minX, x)
+          minY = Math.min(minY, y)
+          maxX = Math.max(maxX, x)
+          maxY = Math.max(maxY, y)
+        }
+
+        viz.setGrid(maxX - minX + 1, maxY - minY + 1, this.gar || 1)
+        this.hasSetGrid = boundariesJSON
+      }
+    }
+
+    this.loop((value, ...coords) => {
+      let style = styles[value]
+      if (style) {
+        viz.at(...mapCoords(...coords), style)
+      }
+    })
+  }
+
+  async draw2D(styles, delay = 0) {
+    if (this.boundaries.length !== 2) {
+      throw new Error(
+        `Cannot use draw2D on a ${this.boundaries.length}-dimension board`
+      )
+    }
+
+    let {
+      boundaries: [{ min: minX, max: maxX }, { min: minY, max: maxY }]
+    } = this
+
+    await this.draw((x, y) => [x - minX, y - minY], styles, delay)
+  }
+}
+
+function intersect(...sets) {
+  if (sets.length === 1) {
+    return sets[0]
+  } else if (sets.length === 2) {
+    let [a, b] = sets
+
+    let i = new Set()
+
+    for (let ai of a) {
+      if (b.has(ai)) {
+        i.add(ai)
+      }
+    }
+
+    return i
+  } else {
+    let [a, b, ...rest] = sets
+    return intersect(intersect(a, b), ...rest)
+  }
+}
+
+function union(...sets) {
+  return new Set(sets.map((s) => [...s]).flat())
+}
+
+function sfc32(a, b, c, d) {
+  return function () {
+    a >>>= 0
+    b >>>= 0
+    c >>>= 0
+    d >>>= 0
+    let t = (a + b) | 0
+    a = b ^ (b >>> 9)
+    b = (c + (c << 3)) | 0
+    c = (c << 21) | (c >>> 11)
+    d = (d + 1) | 0
+    t = (t + d) | 0
+    c = (c + t) | 0
+    return (t >>> 0) / 4294967296
+  }
+}
+
+function rng(seed) {
+  let rand = sfc32(0x9e3779b9, 0x243f6a88, 0xb7e15162, seed)
+  for (let i = 0; i < 20; i++) rand()
+  return rand
+}
+
+function pause(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function frame() {
+  return new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+function exteuclid(a, b) {
+  let [r, u, v, rp, up, vp] = [a, 1, 0, b, 0, 1]
+
+  while (rp !== 0) {
+    let q = Math.floor(r / rp)
+    ;[r, u, v, rp, up, vp] = [rp, up, vp, r - q * rp, u - q * up, v - q * vp]
+  }
+
+  return [u, v]
+}
+
+// Recursive (n-dimension) cantor pairing for natural integers
+function cantor(a, b, ...rest) {
+  if (rest.length === 0) {
+    return ((a + b) * (a + b + 1)) / 2 + b
+  } else {
+    return cantor(cantor(a, b), ...rest)
+  }
+}
+
+// Recursive (n-dimension) cantor pairing for signed integers
+function cantors(...numbers) {
+  return cantor(...numbers.map((n) => (n >= 0 ? 2 * n : -2 * n - 1)))
+}

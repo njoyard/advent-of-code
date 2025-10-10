@@ -1,0 +1,418 @@
+VIZ = {
+  scale: 8,
+  size: 600,
+  center: false,
+  interval: 0,
+  queue: Promise.resolve(),
+
+  init() {
+    if (!this.ctx) {
+      let canvas = document.createElement('canvas')
+      canvas.setAttribute('width', this.size)
+      canvas.setAttribute('height', this.size)
+      canvas.setAttribute('style', 'position: absolute; top: 1px; left: 1px; z-index: 1000;')
+      canvas.addEventListener('click', function() {
+        document.body.removeChild(canvas)
+      })
+      document.body.appendChild(canvas)
+      this.ctx = canvas.getContext('2d')
+      this.clear()
+    }
+  },
+
+  enqueue(task) {
+    this.init()
+    if (this.interval < 0) {
+      task()
+    } else {
+      this.queue = this.queue
+        .then(() => new Promise(resolve => setTimeout(resolve, this.interval)))
+        .then(task)
+
+      return this.queue
+    }
+  },
+
+  clear() {
+    return this.enqueue(() => {
+      let {size, ctx} = this
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.fillStyle = 'black'
+      ctx.fillRect(0, 0, size, size)
+    })
+  },
+
+  levelPoint(x, y, level) {
+    let colors = ['blue', 'green', 'lime', 'yellow', 'orange', 'red', 'purple', 'pink']
+    return this.pointAt(x, y, colors[level] || 'white')
+  },
+
+  pointAt(x, y, color) {
+    return this.enqueue(() => {
+      let {size, scale, ctx, center} = this
+      let cx = (center ? size / 2 : 0) + x * scale
+      let cy = (center ? size / 2 : 0) + y * scale
+
+      ctx.fillStyle = color
+      ctx.fillRect(cx - (center ? scale / 2: 0), cy - (center ? scale / 2 : 0), scale, scale);
+    })
+  },
+
+  text(x, y, text, color = 'white') {
+    return this.enqueue(() => {
+      let {size, scale, ctx, center} = this
+      let cx = (center ? size / 2 : 0) + x * scale
+      let cy = (center ? size / 2 : 0) + y * scale
+
+      ctx.fillStyle = color
+      ctx.fillText(text, cx, cy);
+    })
+  },
+
+  rect(x, y, w, h, color, mode = 'source-over') {
+    return this.enqueue(() => {
+      let {size, scale, ctx, center} = this
+      let cx = (center ? size / 2 : 0) + x * scale
+      let cy = (center ? size / 2 : 0) + y * scale
+
+      ctx.globalCompositeOperation = mode
+      ctx.fillStyle = color
+      ctx.fillRect(cx, cy, w * scale, h * scale)
+      ctx.globalCompositeOperation = 'source-over'
+    })
+  },
+
+  invert() {
+    return this.enqueue(() => {
+      let {size, ctx} = this
+      ctx.globalCompositeOperation = 'difference'
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0, 0, size, size)
+      ctx.globalCompositeOperation = 'source-over'
+    })
+  },
+
+  invertRect(x, y, w, h) {
+    return this.rect(x, y, w, h, 'white', 'difference')
+  },
+
+  async getPixels() {
+    let {queue, ctx, size} = this
+    await queue
+    return ctx.getImageData(0, 0, size, size).data
+  }
+};
+
+INTCODE = {
+  instrs: {
+    1:  { name: 'ADD', len: 3, dump: (i, o) => `ADD ${i(1)} + ${i(2)} -> ${o(3)}`, exec: async(c) => c.set(3, c.get(1) + c.get(2)) },
+    2:  { name: 'MUL', len: 3, dump: (i, o) => `MUL ${i(1)} * ${i(2)} -> ${o(3)}`, exec: async(c) => c.set(3, c.get(1) * c.get(2)) },
+    3:  { name: 'IN',  len: 1, dump: (i, o) => `IN -> ${o(1)}`,                    exec: async(c) => c.set(1, await c.input()) },
+    4:  { name: 'OUT', len: 1, dump: (i, o) => `OUT <- ${i(1)}`,                   exec: async(c) => await c.output(c.get(1)) },
+    5:  { name: 'JNZ', len: 2, dump: (i, o) => `JNZ ${i(1)} to ${i(2)}`,           exec: async(c) => { if (c.get(1) !== 0) { c.jump(c.get(2)) } } },
+    6:  { name: 'JZ',  len: 2, dump: (i, o) => `JZ ${i(1)} to ${i(2)}`,            exec: async(c) => { if (c.get(1) === 0) { c.jump(c.get(2)) } } },
+    7:  { name: 'LT',  len: 3, dump: (i, o) => `LT ${i(1)} < ${i(2)} -> ${o(3)}`,  exec: async(c) => c.set(3, c.get(1) < c.get(2) ? 1 : 0) },
+    8:  { name: 'EQ',  len: 3, dump: (i, o) => `EQ ${i(1)} = ${i(2)} -> ${o(3)}`,  exec: async(c) => c.set(3, c.get(1) === c.get(2) ? 1 : 0) },
+    9:  { name: 'SRB', len: 1, dump: (i, o) => `SRB rb+${i(1)} -> rb`,             exec: async(c) => c.srb(c.get(1)) },
+    99: { name: 'HLT', len: 0, dump: (i, o) => `HALT`,                             exec: async(c) => c.halt() }
+  },
+
+  postdump: [
+    [/^JZ (\d+) to (.*)$/, (_, p1, p2) => Number(p1) ? 'NOP' : `J ${p2}`],
+    [/^JNZ (\d+) to (.*)$/, (_, p1, p2) => Number(p1) ? `J ${p2}` : 'NOP']
+  ],
+
+  dump(program) {
+    let ip = 0
+    let dump = []
+    while(ip < program.length) {
+      let op = program[ip];
+      let opcode = op % 100
+      let opmodes = [...`000${Math.floor(op / 100)}`].reverse().map(Number)
+      let opdef = INTCODE.instrs[opcode]
+  
+      if (!opdef) {
+        dump.push([ip, op, 'DATA?'])
+        ip++
+        continue
+      }
+
+      let rawParams = [...Array(opdef.len).keys()].map(index => program[ip + 1 + index])
+  
+      let i = (index) => {
+        let opmode = opmodes[index - 1]
+        let raw = rawParams[index - 1]
+  
+        if (opmode === 1) {
+          // direct
+          return `${raw}`
+        } else if (opmode === 2) {
+          // relative
+          raw = raw >= 0 ? `+${raw}` : `${raw}`
+          return `@(rb${raw})`
+        } else {
+          // absolute
+          return `@${raw}`
+        }
+      }
+  
+      let o = (index) => {
+        let opmode = opmodes[index - 1]
+        let raw = rawParams[index - 1]
+  
+        if (opmode === 1) {
+          return `<INVALID>`
+        } else if (opmode === 2) {
+          raw = raw >= 0 ? `+${raw}` : `${raw}`
+          return `@(rb${raw})`
+        } else {
+          return `@${raw}`
+        }
+      }
+
+      dump.push([ip, op, opdef.dump(i, o)])
+
+      for (let l = 1; l < opdef.len + 1; l++) {
+        dump.push([ip+l, program[ip+l], '-'])
+      }
+
+      ip += opdef.len + 1
+    }
+
+    return dump.map(([ip, op, line]) => {
+      let idx = `      @${ip}`
+      let raw = `                ${op}`
+
+      for (let [rx, repl] of INTCODE.postdump) {
+        line = line.replace(rx, repl)
+      }
+
+      return `${idx.substr(idx.length - 6)} ${raw.substr(raw.length - 16)} ${line}`
+    })
+  },
+
+  async run(program, getInput, setOutput, logLevel = 0, computerID = 'main') {
+    function log(level, message) {
+      if (level <= logLevel) {
+        console.log(`[Computer#${computerID}] ${message}`)
+      }
+    }
+  
+    let output
+    let computer = {
+      ip: 0,
+      rb: 0,
+      jumped: false,
+      halted: false,
+  
+      srb(delta) {
+        log(1, `  * rb += ${delta} => ${computer.rb + delta}`)
+        computer.rb += delta
+      },
+  
+      jump(addr) {
+        log(1, `  * jump to ${addr}`)
+        computer.ip = addr
+        computer.jumped = true
+      },
+  
+      halt() {
+        log(1, `  * halting`)
+        computer.halted = true
+      },
+  
+      exc(what) {
+        log(0, `at ${computer.ip}: ${what}`)
+        throw new Error(what)
+      },
+  
+      async input() { 
+        log(1, `  * awaiting input`)
+        let ret = await getInput()
+        log(1, `  * got ${ret}`)
+        return ret
+      },
+  
+      async output(value) {
+        log(1, `  * outputting ${value}`)
+        if (setOutput) {
+          await setOutput(value)
+        } else {
+          output = value
+        }
+      }
+    }
+  
+    while (true) {
+      let op = program[computer.ip];
+      let opcode = op % 100
+      let opmodes = [...`000${Math.floor(op / 100)}`].reverse().map(Number)
+      let opdef = INTCODE.instrs[opcode]
+  
+      if (!opdef) {
+        computer.exc(`invalid opcode ${opcode}`)
+      }
+  
+      if (!opdef.halt && !setOutput && output !== undefined && output !== 0) {
+        computer.exc(`non-zero output ${output}`)
+      }
+  
+      let rawParams = [...Array(opdef.len).keys()].map(index => program[computer.ip + 1 + index])
+  
+      log(2, `at ${computer.ip}: opcode ${opdef.name} (${op}${opdef.len ? ': ' + rawParams.join(', ') : ''})`)
+  
+      computer.get = (index) => {
+        let opmode = opmodes[index - 1]
+        let raw = rawParams[index - 1]
+        let value
+  
+        if (opmode === 1) {
+          // direct
+          value = raw
+          log(2, `get #${index}: direct ${value}`)
+        } else if (opmode === 2) {
+          // relative
+          value = program[computer.rb + raw]
+          log(2, `get #${index}: relative *(${computer.rb}+${raw}) = ${value}`)
+        } else {
+          // absolute
+          value = program[raw]
+          log(2, `get #${index}: absolute *(${raw}) = ${value}`)
+        }
+  
+        return value
+      }
+  
+      computer.set = (index, value) => {
+        let opmode = opmodes[index - 1]
+        let raw = rawParams[index - 1]
+        let addr
+  
+        if (opmode === 1) {
+          computer.exc(`cannot write to #${index} with direct mode`)
+        } else if (opmode === 2) {
+          addr = computer.rb + raw
+          log(2, `set #${index} = ${value}: relative ${computer.rb}+${raw} = ${value}`)
+        } else {
+          addr = raw
+          log(2, `set #${index} = ${value}: absolute ${value}`)
+        }
+  
+        program[addr] = value
+      }
+  
+      await opdef.exec(computer)
+  
+      if (computer.halted) {
+        break;
+      }
+  
+      if (!computer.jumped) {
+        computer.ip += opdef.len + 1
+      }
+  
+      computer.jumped = false
+    }
+  
+    if (!setOutput) {
+      return output
+    }
+  }
+};
+
+(async function() {
+  let resp = await fetch('https://adventofcode.com/2019/day/13/input')
+  let input = await resp.text()
+  let program = input.split(/,/g).map(Number)
+
+  let pendingOutput = []
+  let colors = {
+    0: 'white',   // empty
+    1: '#888888', // wall
+    2: 'blue',    // block
+    3: 'orange',  // paddle
+    4: 'red'      // ball
+  }
+
+  let ballX = 0
+  let paddleX = 0
+  let leftPressed = false
+  let rightPressed = false
+
+  // fake coins
+  program[0] = 2
+
+  // 0 no cheat, play with keyboard <-Q D->
+  // 1 follow the ball
+  // 2 hack paddle wall into program data
+  let cheatMode = 0
+
+  if (cheatMode === 0) {
+    document.addEventListener('keydown', (e) => {
+      let char = String.fromCharCode(e.which || e.keyCode)
+      if (char === 'Q') leftPressed = true
+      if (char === 'D') rightPressed = true
+    })
+    document.addEventListener('keyup', (e) => {
+      let char = String.fromCharCode(e.which || e.keyCode)
+      if (char === 'Q') leftPressed = false
+      if (char === 'D') rightPressed = false
+    })
+  }
+
+  if (cheatMode === 2) {
+    // Draw paddle line in program data
+    let paddleLineStart = 1360
+    for (let i = paddleLineStart; program[i] != 1; i++) {
+      program[i] = 3
+    }
+  }
+
+  await INTCODE.run(
+    program,
+    () => {
+      if (cheatMode === 0) {
+        // Use keys
+        if (leftPressed === rightPressed) return 0
+        if (leftPressed) return -1
+        if (rightPressed) return 1
+      }
+      if (cheatMode === 1) {
+        // Make paddle follow ball
+        if (ballX < paddleX) return -1
+        if (ballX > paddleX) return 1
+      }
+      return 0
+    },
+    async (output) => {
+      pendingOutput.push(output)
+      if (pendingOutput.length === 3) {
+        let [x, y, tile] = pendingOutput
+        pendingOutput = []
+
+        if (x === -1 && y === 0) {
+          // draw score
+          await VIZ.rect(0, 20, 25, 5, 'black')
+          await VIZ.text(0, 25, `Score: ${tile}`)
+        } else {
+          // draw tile
+          await VIZ.pointAt(x, y, colors[tile])
+
+          if (cheatMode === 0 && tile === 3) {
+            // Slow down rendering as soon as we first draw paddle
+            VIZ.interval = 1000 / 12
+          }
+
+          if (cheatMode === 1) {
+            // Follow ball/paddle pos
+            if (tile === 4) {
+              ballX = x
+            } else if (tile === 3) {
+              paddleX = x
+            }
+          }
+        }
+      }
+    }
+  )
+})()

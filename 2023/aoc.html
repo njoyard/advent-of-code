@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+
+<head>
+  <title>AOC 2023</title>
+  <meta charset="UTF-8" />
+  <style type="text/css">
+    body {
+      background-color: #000008;
+      color: #dd8;
+      font-family: monospace;
+    }
+
+    h1 {
+      color: #48d;
+      font-size: inherit;
+      display: inline;
+    }
+
+    #tabs a {
+      margin-left: 0.5rem;
+    }
+
+    a:link,
+    a:visited {
+      color: #48d;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-shadow: white 0 0 3px;
+    }
+
+    a.active {
+      color: #6af;
+      text-shadow: white 0 0 3px;
+    }
+
+    #container {
+      display: none;
+    }
+
+    h2 {
+      font-size: inherit;
+      color: #ddd;
+      margin: 0.5rem 0;
+    }
+
+    code {
+      display: block;
+      white-space: pre;
+    }
+
+    .log {
+      margin: 0.5rem 0;
+      color: #888;
+    }
+
+    .error {
+      margin: 0.5rem 0;
+      color: #d44;
+    }
+
+    .time {
+      margin-top: 0.5rem;
+      color: #774;
+      white-space: pre;
+    }
+
+    .links {
+      margin-top: 0.5rem;
+    }
+
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100vh;
+      width: 100vw;
+
+      z-index: -1;
+    }
+
+    #annotation {
+      position: fixed;
+      left: 0.5rem;
+      bottom: 0.5rem;
+      white-space: pre;
+    }
+  </style>
+</head>
+
+<body>
+  <div>
+    <h1 id="year">AOC 2022</h1>
+    <span id="tabs">...</span>
+  </div>
+
+  <div id="container">
+    <div id="part1" class="part">
+      <h2>Part 1</h2>
+      <code class="log"></code>
+      <code class="output"></code>
+      <code class="error"></code>
+      <div class="time"></div>
+    </div>
+
+    <div id="part2" class="part">
+      <h2>Part 2</h2>
+      <code class="log"></code>
+      <code class="output"></code>
+      <code class="error"></code>
+      <div class="time"></div>
+    </div>
+
+    <div class="links">
+      <a href="#" id="aoc-link" target="_blank">AOC Puzzle</a> -
+      <a href="#" id="input-link" target="_blank">View input</a>
+    </div>
+  </div>
+
+  <canvas></canvas>
+  <div id="annotation"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"
+    integrity="sha512-CSBhVREyzHAjAFfBlIBakjoRUKp5h7VSweP0InR/pAJyptH7peuhCsqAI/snV+TwZmXZqoUklpXp6R6wMnYf5Q=="
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <script type="text/javascript" src="tools.js"></script>
+  <script type="text/javascript" src="viz.js"></script>
+  <script type="text/javascript" src="dsc.js"></script>
+  <script type="text/javascript" src="code.js"></script>
+  <script type="text/javascript" src="render.js"></script>
+</body>
