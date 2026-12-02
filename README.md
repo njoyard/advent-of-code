@@ -16,9 +16,10 @@ Python solutions use [aocd](https://pypi.org/project/advent-of-code-data/) to fe
 
 ### Javascript solutions
 
-Some solutions expect to run in the browser *on the AOC webpage while being logged in*, as they use the `fetch` API to get inputs. Copy-paste them in the developer console. That was the way I solved AoC initially. **Please analyze the code before executing it.** It may steal your credentials (no, it will not, but you should not trust a random internet dev).
+Some solutions expect to run in the browser _on the AOC webpage while being logged in_, as they use the `fetch` API to get inputs. Copy-paste them in the developer console. That was the way I solved AoC initially. **Please analyze the code before executing it.** It may steal your credentials (no, it will not, but you should not trust a random internet dev).
 
 Later on, I decided to build a small frontend app to host them, with a nice UI and graphic visualizations for some puzzles. For those:
+
 - Download your puzzle inputs and store them as `<year>/input/<day>`
 - Use a local webserver like `python -m http.server` or npm's [serve](https://www.npmjs.com/package/serve) in the year directory
 - Direct your browser to `aoc.html`
@@ -41,7 +42,7 @@ All done in 2025 in Python.
 ## 2018
 
 - Days 1-4 were done in C++ in 2020, after I finished that year's puzzles. Download inputs into `2018/input/<day>` and use `cd 2018; make; aoc-2018`. You will need SDL2 headers. Press Q to quit when day 4 is done. I don't have a solution for part 2 in here, but somehow I have the star. Probably stole some reddit code.
-- Days 5-25 were done in Python in 2025 
+- Days 5-25 were done in Python in 2025
 
 ## 2019
 
@@ -53,7 +54,6 @@ I loved Intcode so much. Made me want to do [Synacor](https://github.com/njoyard
 ## 2020
 
 Done in JS in 2020. Runs as a webapp on a local webserver.
-
 
 ## 2021
 
@@ -73,3 +73,10 @@ I didn't do it in december 2024 as real life took over.
 
 I did them in 2025 in Python, as an exercise to get back into Python dev. Each day looks for the input with the same basename in `2024/data/dXX.in`, I wasn't using `aocd` at first. It also does not use the same common `lib` tools used by other Python years, as I did that later.
 
+## 2025
+
+Python. Day 10 part 2 and day 12 were completed in 2026 beacuse I got stuck initially.
+
+## 2026
+
+Python.
