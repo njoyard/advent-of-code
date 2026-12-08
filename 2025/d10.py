@@ -3,7 +3,7 @@ from functools import cache
 from fractions import Fraction
 import math
 
-from lib import AOCDay, run, astar
+from lib import AOCDay, run, astar, LinearSystem
 
 TESTDATA = """
 [.##.] (3) (1,3) (2) (2,3) (0,2) (0,1) {3,5,4,7}
@@ -452,6 +452,122 @@ class Machine:
 
         return 0
 
+    def joltage_fewest_presses_linear(self):
+        """
+        Same, but uses LinearSystem
+        """
+
+        system = LinearSystem()
+        buttons = range(len(self.jbuttons))
+
+        for i, j in enumerate(self.joltages):
+            system.add_equation({b: 1 for b in buttons if i in self.jbuttons[b]}, j)
+
+        pivots = system.pivots
+        free_cols = [b for b in buttons if b not in pivots]
+
+        if not free_cols:
+            # Unique solution, all buttons are pivots
+            solution = 0
+            for p in pivots.values():
+                (value,) = p.rhs
+                if value < 0 or value.denominator != 1:
+                    raise ValueError("No valid positive integer solution")
+                solution += value.numerator
+            return solution
+
+        # Hard case: free variables, multiple solutions
+        best = math.inf
+        free_vals = {}
+
+        # Upper bounds for free variables: the smallest target joltage among counters wired by that button
+        free_ubs = [
+            min(self.joltages[c] for c in self.jbuttons[fc]) for fc in free_cols
+        ]
+
+        def pivot_value(p):
+            # Substitute free variables in the pivot equation
+            (rhs,) = p.rhs
+            return rhs - sum(p.row.get(f, 0) * free_vals[f] for f in free_cols)
+
+        def dfs(i, free_sum):
+            nonlocal best
+
+            # Prune if current sum exceeds best found
+            if free_sum >= best:
+                return
+
+            if i == len(free_cols):
+                # Base case: all free variables assigned, compute dependent variables
+                total = free_sum
+
+                for p in pivots.values():
+                    value = pivot_value(p)
+                    if value < 0 or value.denominator != 1:
+                        # Not a positive integer, prune
+                        return
+                    total += value.numerator
+                    if total >= best:
+                        # Not better, prune
+                        return
+
+                best = total
+                return
+
+            # Recursive case
+            free_col = free_cols[i]
+
+            # Determine the range of valid values for this free variable
+            lo, hi = 0, free_ubs[i]
+            if best != math.inf:
+                hi = min(hi, best - free_sum - 1)
+
+            # Tighten bounds using pivot rows (pivot presses must stay >= 0)
+            for p in pivots.values():
+                row, (rhs,) = p.row, p.rhs
+                c_i = row.get(free_col, 0)
+                if c_i == 0:
+                    # This row says nothing
+                    continue
+
+                # Compute remaining available presses for this pivot
+                remaining = (
+                    # target joltage
+                    rhs
+                    # Subtract total for assigned free variables
+                    - sum(row.get(f, 0) * free_vals[f] for f in free_cols[:i])
+                    # Subtract worst case total for unassigned free variables
+                    - sum(
+                        row.get(f, 0) * free_ubs[j]
+                        for j, f in enumerate(free_cols)
+                        if j > i and row.get(f, 0) < 0
+                    )
+                )
+
+                if c_i > 0:
+                    # free_vals[i] <= remaining / c_i
+                    hi = min(hi, math.floor(remaining / c_i))
+                else:
+                    # c_i < 0: free_vals[i] >= remaining / -c_i
+                    lo = max(lo, math.ceil(remaining / c_i))
+
+            if lo > hi:
+                # Branch is impossible, prune
+                return
+
+            # Search all press counts
+            for presses in range(lo, hi + 1):
+                free_vals[free_col] = presses
+                dfs(i + 1, free_sum + presses)
+            del free_vals[free_col]
+
+        dfs(0, 0)
+
+        if best == math.inf:
+            raise ValueError("No valid solution found")
+
+        return best
+
 
 class AOCDay10(AOCDay):
     def tests(self):
@@ -466,7 +582,7 @@ class AOCDay10(AOCDay):
     def part2(self, machines):
         total = 0
         for i, m in enumerate(machines):
-            total += m.joltage_fewest_presses_elimination()
+            total += m.joltage_fewest_presses_linear()
             self.progress(i + 1, len(machines))
         return total
 
