@@ -36,6 +36,8 @@ cd 2015; python ./d21.py
 deactivate
 ```
 
+Some solutions will draw images as `dDD-partN[-testM]-FRAME.png` when running.
+
 ### Javascript solutions
 
 Some solutions expect to run in the browser _on the AOC webpage while being logged in_, as they use the `fetch` API to get inputs. Copy-paste them in the developer console. That was the way I solved AoC initially. **Please analyze the code before executing it.** It may steal your credentials (no, it will not, but you should not trust a random internet dev).

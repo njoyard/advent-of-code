@@ -1,7 +1,7 @@
 from collections import namedtuple
 from dataclasses import dataclass
 
-from lib import AOCDay, run, draw, RED, GREEN, BLACK, BLUE
+from lib import AOCDay, run, RED, GREEN, BLACK, BLUE
 
 TEST1 = """
 ...#..

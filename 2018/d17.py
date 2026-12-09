@@ -1,4 +1,4 @@
-from lib import AOCDay, run, Viz, YELLOW, BLUE, RED, GREEN, CYAN
+from lib import AOCDay, run, YELLOW, BLUE, RED, GREEN, CYAN
 from collections import namedtuple, defaultdict
 import re
 import bisect
@@ -292,7 +292,8 @@ class Spring:
 
 
 class GroundSlice:
-    def __init__(self, string):
+    def __init__(self, string, day):
+        self.day = day
         self.parse(string)
 
     def parse(self, string):
@@ -321,38 +322,37 @@ class GroundSlice:
         self.vert = SegmentCollection(vert)
         self.horz = SegmentCollection(horz)
 
-        self.viz = Viz()
-
     @property
     def max_y(self):
         return self.horz.maxc
 
     def draw(self, root, max_y=math.inf):
-        self.viz.draw_points(
-            [(x, y, "flow") for x, y in root.flow_points() if y <= max_y]
+        colors = {
+            "clay": YELLOW,
+            "water": BLUE,
+            "flow": CYAN,
+            "merged": GREEN,
+            "spring": RED,
+        }
+
+        self.day.draw(
+            [(x, y, colors["flow"]) for x, y in root.flow_points() if y <= max_y]
             + [
-                (x, s.coord, s.mat)
+                (x, s.coord, colors[s.mat])
                 for s in self.horz.get_recent()
                 for x in range(s.start, s.end + 1)
                 if s.coord <= max_y
             ]
             + [
-                (s.coord, y, s.mat)
+                (s.coord, y, colors[s.mat])
                 for s in self.vert.get_recent()
                 for y in range(s.start, s.end + 1)
                 if y <= max_y
             ]
-            + [(s.x, s.y, "spring") for s in root.active if s.y <= max_y],
-            color_map={
-                "clay": YELLOW,
-                "water": BLUE,
-                "flow": CYAN,
-                "merged": GREEN,
-                "spring": RED,
-            },
+            + [(s.x, s.y, colors["spring"]) for s in root.active if s.y <= max_y]
         )
 
-    def count_water(self, source, draw=False, drain=False):
+    def count_water(self, source, drain=False):
         root = Spring(*source)
 
         root.flow(self.horz, self.vert)
@@ -361,10 +361,7 @@ class GroundSlice:
             0 if drain else root.count_flow(self.horz.minc, self.horz.maxc)
         )
 
-        if draw:
-            self.draw(root)
-            self.viz.block()
-
+        self.draw(root)
         return count
 
 
@@ -390,7 +387,7 @@ class AOCDay17(AOCDay):
         ]
 
     def parse_data(self, s):
-        return GroundSlice(s)
+        return GroundSlice(s, self)
 
     def part1(self, gs):
         return gs.count_water((500, 0))
