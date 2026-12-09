@@ -1,7 +1,9 @@
+import re
 import sys
 
 from aocd import get_data
 
+from .render import draw
 from .timer import Timer
 from .terminal import RED, GREEN, BOLD, YELLOW, BLUE, RESET, PREVL, ERASE
 
@@ -26,6 +28,8 @@ class AOCDay:
         self.testing = False
         self.timers = []
         self.progress_lines = 0
+        self.drawn_frames = 0
+        self.draw_data = None
 
     def tests(self):
         return []
@@ -78,6 +82,20 @@ class AOCDay:
         print(line)
         self.progress_lines = line.count("\n") + 1
 
+    def draw(self, points):
+        with self.time("draw"):
+            parts = [f"d{self.day:02d}", f"part{self.running_part}"]
+
+            if self.testing:
+                parts.append(
+                    f"test{re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', self.testing)}"
+                )
+
+            parts.append(f"{self.drawn_frames:04d}")
+
+            self.draw_data = draw(f"{'-'.join(parts)}.png", points, over=self.draw_data)
+            self.drawn_frames += 1
+
     def run_part(self, part):
         run = (lambda d: self.part1(d)) if part == 1 else (lambda d: self.part2(d))
 
@@ -120,4 +138,5 @@ class AOCDay:
         print(f"{BOLD}{BLUE}AOC {self.year} day {self.day}{RESET}")
 
         for part in (1, 2):
+            self.running_part = part
             self.run_part(part)

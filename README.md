@@ -12,7 +12,29 @@ It depends on the years (and days...)
 
 ### Python solutions
 
-Python solutions use [aocd](https://pypi.org/project/advent-of-code-data/) to fetch inputs and a common library in `lib` for python solutions. A `pip install -e .` is required to make that work, as well as an `AOC_SESSION` env variable with the session ID from the AoC website. Then just run each day separately (eg. `cd 2015; python d21.py`).
+Python solutions use [aocd](https://pypi.org/project/advent-of-code-data/) to fetch inputs and a common library in `lib` for python solutions. `aocd` needs a session token, see its documentation on how to retrieve it and us it.
+
+Set up is:
+
+```sh
+# Create virtual env
+python -m virtualenv venv
+
+# Activate
+. venv/bin/activate
+
+# Install the library and dependencies into the virtual env
+pip install -e .
+
+# Set AoC token
+AOC_SESSION=xxxx
+
+# Run a solution
+cd 2015; python ./d21.py
+
+# Exit virtual env
+deactivate
+```
 
 ### Javascript solutions
 

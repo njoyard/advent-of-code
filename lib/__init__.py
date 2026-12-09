@@ -6,6 +6,7 @@ from .day import AOCDay
 from .pathfinding import astar
 from .intcode import Intcode
 from .linear import LinearSystem
+from .render import draw
 from .viz import (
     Viz,
     WHITE,

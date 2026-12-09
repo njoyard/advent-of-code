@@ -8,7 +8,8 @@ version = "0.1.0"
 description = "AOC solutions"
 dependencies = [
     "aocd>=0.1",
-    "matplotlib>=3.10.6"
+    "matplotlib>=3.10.6",
+    "pillow>=13.0.0"
 ]
 
 [tool.setuptools.packages.find]

@@ -1,7 +1,7 @@
 from collections import namedtuple
 from dataclasses import dataclass
 
-from lib import AOCDay, run, Viz, RED, GREEN, BLACK, BLUE
+from lib import AOCDay, run, draw, RED, GREEN, BLACK, BLUE
 
 TEST1 = """
 ...#..
@@ -160,29 +160,25 @@ class Board:
     def cost(self):
         return sum(t.cost for t in self.board.values())
 
-    def display(self):
-        viz = Viz()
-        viz.draw_points(
+    def render(self):
+        self.day.draw(
             [
-                (0, 0, "C"),
-                (0, 3 * self.height - 1, "C"),
-                (3 * self.width - 1, 0, "C"),
-                (3 * self.width - 1, 3 * self.height - 1, "C"),
+                (0, 0, BLACK),
+                (0, 3 * self.height - 1, BLACK),
+                (3 * self.width - 1, 0, BLACK),
+                (3 * self.width - 1, 3 * self.height - 1, BLACK),
             ]
             + [
-                (3 * c + dc, 3 * r + dr, "D")
+                (3 * c + dc, 3 * r + dr, BLUE)
                 for r, c in self.damaged
                 for dr, dc in SPRITES["."]
             ]
             + [
-                (3 * c + dc, 3 * r + dr, "B" if t.char == "#" else "W")
+                (3 * c + dc, 3 * r + dr, RED if t.char == "#" else GREEN)
                 for (r, c), t in self.board.items()
                 for dr, dc in SPRITES[t.char]
             ],
-            {"C": BLACK, "D": BLUE, "W": GREEN, "B": RED},
-            pause=False,
         )
-        viz.block()
 
     def guess_damaged(self):
         with self.day.time("guess"):
@@ -301,14 +297,12 @@ class AOCDay8(AOCDay):
 
     def part1(self, b):
         b.guess_damaged()
-        if not self.testing:
-            b.display()
+        b.render()
         return b.cost
 
     def part2(self, b):
         b.fix()
-        if not self.testing:
-            b.display()
+        b.render()
         return b.cost
 
 
