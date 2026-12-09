@@ -1,3 +1,5 @@
+import sys
+
 from aocd import get_data
 
 from .timer import Timer
@@ -10,7 +12,18 @@ class AOCDay:
         self.day = day
         self.reset()
 
+    def abort(self, message=None):
+        print("")
+
+        if message:
+            print(f"{RED}{BOLD}Aborted:{RESET} {message}")
+        else:
+            print(f"{RED}{BOLD}Aborted.{RESET}")
+
+        sys.exit()
+
     def reset(self):
+        self.testing = False
         self.timers = []
         self.progress_lines = 0
 
@@ -77,6 +90,7 @@ class AOCDay:
             else:
                 d, a, b = test
                 tid = f"#{i + 1}"
+            self.testing = tid
             r = a if part == 1 else b
             if r is not None:
                 with self.time("parse"):

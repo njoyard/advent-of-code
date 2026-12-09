@@ -50,7 +50,7 @@ class Viz:
 
         if self.fig is None:
             self.fig, self.ax = plt.subplots()
-            self.im = self.ax.imshow(self.data, animated=True)
+            self.im = self.ax.imshow(self.data)
             self.bg = self.fig.canvas.copy_from_bbox(self.fig.bbox)
             plt.show(block=False)
         else:
@@ -62,7 +62,7 @@ class Viz:
         self.fig.canvas.flush_events()
 
         if pause:
-            plt.pause(0.1 if pause == True else pause)
+            plt.pause(0.1 if pause is True else pause)
 
     def block(self):
         plt.show(block=True)
