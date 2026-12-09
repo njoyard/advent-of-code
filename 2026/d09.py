@@ -1,3 +1,4 @@
+from collections import namedtuple
 from dataclasses import dataclass
 
 from lib import AOCDay, run, Viz, RED, GREEN, BLACK, BLUE
@@ -35,6 +36,7 @@ UP = (-1, 0)
 DOWN = (1, 0)
 RIGHT = (0, 1)
 LEFT = (0, -1)
+DIRS = {LEFT, RIGHT, UP, DOWN}
 
 TILES = {
     "#": set(),
@@ -45,6 +47,8 @@ TILES = {
     "L": {RIGHT, UP},
     "J": {LEFT, UP},
 }
+
+CHARS = {frozenset(v): k for k, v in TILES.items()}
 
 COSTS = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
 
@@ -60,36 +64,83 @@ SPRITES = {
 }
 
 
-@dataclass
 class Trace:
-    char: str
-    conn: set[tuple[int]]
-    cost: int
+    def __init__(self, pos, char):
+        r, c = pos
+        self.pos = pos
+        self.char = char
+        self.dirs = TILES[char]
+        self.cost = COSTS.get(char, 0) * (1 + r + 1000 * c)
+        self.conn = set(off(pos, d) for d in self.dirs)
 
 
-class Track:
-    def __init__(self, b, pos):
-        self.positions = set()
-        self.connections = []
+def rev(d):
+    """Reverse a direction"""
+    dr, dc = d
+    return (-dr, -dc)
 
-        frontier = {pos}
 
-        while len(frontier):
-            pr, pc = p = frontier.pop()
-            self.positions.add(p)
-            t = b.board[p]
-            for dr, dc in t.conn:
-                n = pr + dr, pc + dc
-                if n not in self.positions:
-                    if n in b.damaged:
-                        self.connections.append((p, n))
-                    elif n in b.board:
-                        frontier.add(n)
+def off(p, d):
+    """Offset a point"""
+    pr, pc = p
+    dr, dc = d
+    return (pr + dr, pc + dc)
+
+
+class TrackSet:
+    """Disjoint set of tracks (union-find tree)"""
+
+    def __init__(self):
+        self.parent = {}
+        self.size = {}
+
+    def find(self, pos):
+        if pos not in self.parent:
+            self.parent[pos] = pos
+            self.size[pos] = 1
+
+        if self.parent[pos] != pos:
+            self.parent[pos] = self.find(self.parent[pos])
+
+        return self.parent[pos]
+
+    def union(self, a, b):
+        root_a = self.find(a)
+        root_b = self.find(b)
+
+        if root_a == root_b:
+            return
+
+        if self.size[root_a] < self.size[root_b]:
+            root_a, root_b = root_b, root_a
+
+        self.parent[root_b] = root_a
+        self.size[root_a] += self.size[root_b]
+
+    def add(self, pos, connections):
+        for connection in connections:
+            self.union(pos, connection)
+
+    def connected(self, a, b):
+        root_a = self.find(a)
+        root_b = self.find(b)
+
+        return root_a == root_b
+
+    def groups(self):
+        result = {}
+
+        for pos in self.parent:
+            root = self.find(pos)
+            result.setdefault(root, set()).add(pos)
+
+        return list(result.values())
 
 
 class Board:
-    def __init__(self, s):
+    def __init__(self, s, d):
         self.board = {}
+        self.day = d
 
         self.damaged = set()
 
@@ -101,15 +152,13 @@ class Board:
 
             for c, d in enumerate(l):
                 if d in TILES:
-                    self.board[(r, c)] = Trace(
-                        char=d, conn=TILES[d], cost=COSTS.get(d, 0)
-                    )
+                    self.board[(r, c)] = Trace((r, c), d)
                 else:
                     self.damaged.add((r, c))
 
     @property
     def cost(self):
-        return sum(t.cost * (1 + r + 1000 * c) for (r, c), t in self.board.items())
+        return sum(t.cost for t in self.board.values())
 
     def display(self):
         viz = Viz()
@@ -136,69 +185,107 @@ class Board:
         viz.block()
 
     def guess_damaged(self):
-        while len(self.damaged):
-            guessed = 0
-            for r, c in list(self.damaged):
-                # Directions that lead to an on-board tile
-                on_board = set(
-                    (dr, dc)
-                    for (dr, dc) in (LEFT, RIGHT, UP, DOWN)
-                    if r + dr >= 0
-                    and r + dr < self.height
-                    and c + dc >= 0
-                    and c + dc < self.width
-                )
+        with self.day.time("guess"):
+            while True:
+                changed = False
+                for p in list(self.damaged):
+                    connected = set()
+                    connectable = set()
+                    blocked = set()
 
-                # Directions that lead to a tile connecting to us
-                connected = set(
-                    (dr, dc)
-                    for (dr, dc) in on_board
-                    if (r + dr, c + dc) in self.board
-                    and (-dr, -dc) in self.board[(r + dr, c + dc)].conn
-                )
+                    for d in DIRS:
+                        n = off(p, d)
+                        if n in self.damaged:
+                            # This one is connectable to us
+                            connectable.add(d)
+                        elif n in self.board:
+                            if rev(d) in self.board[n].dirs:
+                                # This one is connected to us
+                                connected.add(d)
+                            else:
+                                # We cannot connect to it
+                                blocked.add(d)
+                        else:
+                            # Out of board
+                            blocked.add(d)
 
-                # Directions that lead to a damaged tile
-                connectable = set(
-                    (dr, dc)
-                    for (dr, dc) in on_board
-                    if ((r + dr, c + dc) in self.damaged)
-                )
+                    connect_to = None
+                    if len(connected) == 2:
+                        connect_to = frozenset(connected)
+                    elif len(connected) + len(connectable) == 2:
+                        connect_to = frozenset(connected | connectable)
+                    elif len(blocked) == 2:
+                        connect_to = frozenset(DIRS - blocked)
 
-                connect_to = None
-                if len(connected) == 2:
-                    # We have 2 established connections
-                    connect_to = connected
-
-                if len(connected) + len(connectable) == 2:
-                    # We have 2 established or damaged connections
-                    connect_to = connected | connectable
-
-                if connect_to:
-                    (char,) = (ch for ch, cn in TILES.items() if cn == connect_to)
-                    guessed += 1
-                    self.damaged.remove((r, c))
-                    self.board[(r, c)] = Trace(
-                        char=char, conn=connect_to, cost=COSTS.get(char, 0)
-                    )
-            if guessed == 0:
-                break
+                    if connect_to:
+                        self.damaged.remove(p)
+                        self.board[p] = Trace(p, CHARS[connect_to])
+                        changed = True
+                if not changed:
+                    break
 
     def fix(self):
-        self.guess_damaged()
+        with self.day.time("tracks"):
+            # Build a disjoint set of tracks
+            traces = set(k for k in self.board if len(self.board[k].dirs))
+            tracks = TrackSet()
 
-        # Build track list: each track is a set of connected tiles
-        frontier = set(p for p, t in self.board.items() if t.char != "#")
-        tracks = []
+            while len(traces):
+                pos, *traces = traces
+                tracks.add(pos, {off(pos, d) for d in self.board[pos].dirs})
 
-        while len(frontier):
-            pos = frontier.pop()
-            track = Track(self, pos)
-            frontier -= track.positions
-            tracks.append(track)
+        with self.day.time("fix"):
+            # Solve as in part 1, but use track set to block tiles from the same track
+            while True:
+                changed = False
+                for p in list(self.damaged):
+                    connected = set()
+                    connectable = set()
+                    blocked = set()
 
-        track_containing = {t: T for T in tracks for t in T.positions}
+                    for d in DIRS:
+                        n = off(p, d)
+                        if n in self.damaged:
+                            # This one is connectable to us
+                            connectable.add(d)
+                        elif n in self.board:
+                            if rev(d) in self.board[n].dirs:
+                                # This one is connected to us
+                                connected.add(d)
+                            else:
+                                # We cannot connect to it
+                                blocked.add(d)
+                        else:
+                            # Out of board
+                            blocked.add(d)
 
-        print(f"{len(tracks)} tracks")
+                        # Consider connected track as blocked
+                        if (
+                            d not in blocked
+                            and d not in connected
+                            and tracks.connected(p, off(p, d))
+                        ):
+                            blocked.add(d)
+
+                    connect_to = None
+                    if len(connected) == 2:
+                        connect_to = frozenset(connected)
+                    elif len(connected) + len(connectable) == 2:
+                        connect_to = frozenset(connected | connectable)
+                    elif len(blocked) == 2:
+                        connect_to = frozenset(DIRS - blocked)
+
+                    if connect_to:
+                        self.damaged.remove(p)
+                        self.board[p] = Trace(p, CHARS[connect_to])
+
+                        # Update track set
+                        for n in self.board[p].conn:
+                            tracks.union(p, n)
+
+                        changed = True
+                if not changed:
+                    break
 
 
 class AOCDay8(AOCDay):
@@ -210,10 +297,12 @@ class AOCDay8(AOCDay):
         ]
 
     def parse_data(self, s):
-        return Board(s)
+        return Board(s, self)
 
     def part1(self, b):
         b.guess_damaged()
+        if not self.testing:
+            b.display()
         return b.cost
 
     def part2(self, b):
