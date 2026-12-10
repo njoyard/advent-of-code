@@ -82,7 +82,7 @@ class AOCDay:
         print(line)
         self.progress_lines = line.count("\n") + 1
 
-    def draw(self, points):
+    def draw(self, points, **kwargs):
         with self.time("draw"):
             parts = [f"d{self.day:02d}", f"part{self.running_part}"]
 
@@ -93,7 +93,9 @@ class AOCDay:
 
             parts.append(f"{self.drawn_frames:04d}")
 
-            self.draw_data = draw(f"{'-'.join(parts)}.png", points, over=self.draw_data)
+            self.draw_data = draw(
+                f"{'-'.join(parts)}.png", points, over=self.draw_data, **kwargs
+            )
             self.drawn_frames += 1
 
     def run_part(self, part):

@@ -3,17 +3,17 @@ import math
 
 from PIL import Image, ImageDraw
 
-WHITE = [255, 255, 255]
-RED = [255, 0, 0]
-GREEN = [0, 255, 0]
-BLUE = [0, 0, 255]
-YELLOW = [255, 255, 0]
-CYAN = [0, 255, 255]
-MAGENTA = [255, 0, 255]
-BLACK = [0, 0, 0]
-GRAY = [127, 127, 127]
-DGRAY = [63, 63, 63]
-LGRAY = [191, 191, 191]
+WHITE = (255, 255, 255)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+BLUE = (0, 0, 255)
+YELLOW = (255, 255, 0)
+CYAN = (0, 255, 255)
+MAGENTA = (255, 0, 255)
+BLACK = (0, 0, 0)
+GRAY = (127, 127, 127)
+DGRAY = (63, 63, 63)
+LGRAY = (191, 191, 191)
 
 
 @dataclass
@@ -25,7 +25,7 @@ class DrawData:
     ymax: int
 
 
-def draw(file, points, over=None):
+def draw(file, points, **kwargs):
     """
     Draws an iterable of (x, y, value) points in `file` where:
         x, y should be integers
@@ -34,6 +34,9 @@ def draw(file, points, over=None):
     `over` can be used to pass a previous return value from this function, and
     draw points over it
     """
+
+    over = kwargs.get("over", None)
+    bg = kwargs.get("bg", BLACK)
 
     xmin = min(x for x, _, _ in points)
     xmax = max(x for x, _, _ in points)
@@ -49,14 +52,14 @@ def draw(file, points, over=None):
     width = xmax - xmin + 1
     height = ymax - ymin + 1
 
-    image = Image.new("RGB", (width, height), (0, 0, 0))
+    image = Image.new("RGB", (width, height), bg)
 
     if over is not None:
         image.paste(over.image, (over.xmin - xmin, over.xmax - xmax))
 
     draw = ImageDraw.Draw(image)
     for x, y, color in points:
-        draw.point((x - xmin, y - ymin), tuple(color))
+        draw.point((x - xmin, y - ymin), color)
 
     image.save(file)
 
