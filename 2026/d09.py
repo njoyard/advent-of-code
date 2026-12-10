@@ -174,10 +174,11 @@ class Board:
                 for dr, dc in SPRITES["."]
             ]
             + [
-                (3 * c + dc, 3 * r + dr, RED if t.char == "#" else GREEN)
+                (3 * c + dc, 3 * r + dr, BLACK if t.char == "#" else (223, 145, 51))
                 for (r, c), t in self.board.items()
                 for dr, dc in SPRITES[t.char]
             ],
+            bg=(0, 127, 0),
         )
 
     def guess_damaged(self):
@@ -284,7 +285,7 @@ class Board:
                     break
 
 
-class AOCDay8(AOCDay):
+class AOCDay9(AOCDay):
     def tests(self):
         return [
             (TEST1, 290521, 662985),
@@ -306,4 +307,4 @@ class AOCDay8(AOCDay):
         return b.cost
 
 
-run(AOCDay8)
+run(AOCDay9)
