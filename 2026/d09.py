@@ -163,22 +163,23 @@ class Board:
     def render(self):
         self.day.draw(
             [
-                (0, 0, BLACK),
-                (0, 3 * self.height - 1, BLACK),
-                (3 * self.width - 1, 0, BLACK),
-                (3 * self.width - 1, 3 * self.height - 1, BLACK),
+                (0, 0, "_"),
+                (0, 3 * self.height - 1, "_"),
+                (3 * self.width - 1, 0, "_"),
+                (3 * self.width - 1, 3 * self.height - 1, "_"),
             ]
             + [
-                (3 * c + dc, 3 * r + dr, BLUE)
+                (3 * c + dc, 3 * r + dr, ".")
                 for r, c in self.damaged
                 for dr, dc in SPRITES["."]
             ]
             + [
-                (3 * c + dc, 3 * r + dr, BLACK if t.char == "#" else (223, 145, 51))
+                (3 * c + dc, 3 * r + dr, "#" if t.char == "#" else "T")
                 for (r, c), t in self.board.items()
                 for dr, dc in SPRITES[t.char]
             ],
             bg=(0, 127, 0),
+            colormap={".": RED, "T": (223, 145, 51), "_": BLACK, "#": BLACK},
         )
 
     def guess_damaged(self):
