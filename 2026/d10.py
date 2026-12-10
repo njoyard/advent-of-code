@@ -97,7 +97,7 @@ class Map:
     def shelter_each_robot(self):
         total = 0
         with self.day.time(f"each#{self.index+1}"):
-            for i, r in enumerate(self.robots):
+            for r in self.robots:
                 total += self.distance_to_shelter(r)
         return total
 
@@ -127,13 +127,13 @@ class AOCDay10(AOCDay):
 
     def part1(self, ms):
         product = 1
-        for i, m in enumerate(ms):
+        for m in ms:
             product *= m.shelter_each_robot()
         return product
 
     def part2(self, ms):
         product = 1
-        for i, m in enumerate(ms):
+        for m in ms:
             product *= m.shelter_all_robots()
 
         return product
