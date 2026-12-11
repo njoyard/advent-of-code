@@ -2,7 +2,7 @@ from dataclasses import dataclass
 import math
 import re
 
-from lib import AOCDay, run
+from lib import AOCDay, run, WHITE
 
 TESTINPUT = """
 acc = acc + 48 if acc < 460
@@ -149,10 +149,32 @@ class Program:
 
     def count_inputs_for(self, goal):
         cur = [(goal, goal)]
+        rows = [cur]
+
         for i in reversed(self.instructions):
             cur = i.reverse(cur)
+            rows.append(cur)
+
+        self.draw(rows)
 
         return sum(e - s + 1 for s, e in cur)
+
+    def draw(self, rows):
+        width = 400
+        xmin = rows[-1][0][0]
+        xmax = rows[-1][-1][1]
+
+        def mapx(v):
+            return int(width * (v - xmin) / (xmax - xmin))
+
+        self.day.draw(
+            [
+                (x, y, WHITE)
+                for y, r in enumerate(rows)
+                for s, e in r
+                for x in range(mapx(s), mapx(e) + 1)
+            ]
+        )
 
 
 class AOCDay11(AOCDay):
