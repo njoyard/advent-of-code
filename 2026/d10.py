@@ -129,8 +129,6 @@ class Map:
                 costonly=True,
             )
 
-            return cost
-
 
 class AOCDay10(AOCDay):
     def tests(self):

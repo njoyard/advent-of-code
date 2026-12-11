@@ -45,7 +45,8 @@ def generate_color(value):
 
 def draw(
     file: str,
-    points: Iterable[tuple[int, int, Any]],
+    points: Iterable[tuple[int, int, Any]] = [],
+    lines: Iterable[tuple[int, int, int, int, Any]] = [],
     over=None,
     bg=BLACK,
     colormap=None,
@@ -94,9 +95,13 @@ def draw(
     if over is not None:
         image.paste(over.image, (over.xmin - xmin, over.xmax - xmax))
 
-    draw = ImageDraw.Draw(image)
+    draw = ImageDraw.Draw(image, "RGBA")
+
     for x, y, value in points:
         draw.point((x - xmin, y - ymin), color_for(value))
+
+    for xa, ya, xb, yb, value in lines:
+        draw.line([xa - xmin, ya - ymin, xb - xmin, yb - ymin], color_for(value))
 
     image.save(file)
 

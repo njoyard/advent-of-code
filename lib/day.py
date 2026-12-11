@@ -128,7 +128,7 @@ class AOCDay:
                     )
                 else:
                     print(f"Test {tid} {GREEN}OK{RESET} ({self.get_timers()})")
-                self.reset()
+            self.reset()
 
         data = self.get_data()
         with self.time("parse"):
