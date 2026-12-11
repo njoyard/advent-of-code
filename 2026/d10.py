@@ -1,4 +1,4 @@
-from lib import AOCDay, run, astar
+from lib import AOCDay, run, astar, WHITE
 
 TESTINPUT = """
 ###################
@@ -80,7 +80,15 @@ class Map:
             p: {d: blockingmove(p, d, self.paths) for d in DIRS} for p in self.paths
         }
 
-    def distance_to_shelter(self, robot):
+    def draw(self, paths=[]):
+        self.day.draw(
+            [(c, r, "path") for r, c in self.paths]
+            + [(c, r, f"robot#{i}") for i, path in enumerate(paths) for r, c in path],
+            colormap={"path": WHITE},
+            clear=True,
+        )
+
+    def distance_to_shelter(self, robot, costonly=True):
         shelter = min(
             (s for s in self.shelters if s[1] >= robot[1]), key=lambda s: s[1]
         )
@@ -91,14 +99,18 @@ class Map:
             lambda p: self.moves[p],
             lambda a, b: 1,
             lambda p: manhattan(p, shelter),
-            costonly=True,
+            costonly=costonly,
         )
 
     def shelter_each_robot(self):
         total = 0
+        paths = []
         with self.day.time(f"each#{self.index+1}"):
             for r in self.robots:
-                total += self.distance_to_shelter(r)
+                (path,), cost = self.distance_to_shelter(r, False)
+                paths.append(path)
+                total += cost
+        self.draw(paths)
         return total
 
     def shelter_all_robots(self):
@@ -116,6 +128,8 @@ class Map:
                 lambda rs: max(distances[r] for r in rs),
                 costonly=True,
             )
+
+            return cost
 
 
 class AOCDay10(AOCDay):

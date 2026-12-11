@@ -83,6 +83,10 @@ class AOCDay:
         self.progress_lines = line.count("\n") + 1
 
     def draw(self, points, **kwargs):
+        if kwargs.get("clear", False):
+            del kwargs["clear"]
+            self.draw_data = None
+
         with self.time("draw"):
             parts = [f"d{self.day:02d}", f"part{self.running_part}"]
 
