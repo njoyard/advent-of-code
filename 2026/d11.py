@@ -160,21 +160,48 @@ class Program:
         return sum(e - s + 1 for s, e in cur)
 
     def draw(self, rows):
-        width = 400
-        xmin = rows[-1][0][0]
-        xmax = rows[-1][-1][1]
+        width = 600
+        xmin = min(s for row in rows for s, e in row)
+        xmax = max(e for row in rows for s, e in row)
 
         def mapx(v):
-            return int(width * (v - xmin) / (xmax - xmin))
+            return width * (v - xmin) / (xmax - xmin)
 
-        self.day.draw(
-            [
-                (x, y, WHITE)
-                for y, r in enumerate(rows)
-                for s, e in r
-                for x in range(mapx(s), mapx(e) + 1)
-            ]
+        # Most segments cover less than a pixel, compute the maximum pixel coverage
+        # to scale the output with
+        max_coverage = max(
+            (min(1.0, mapx(end) - mapx(start)) for r in rows for start, end in r),
+            default=0.0,
         )
+        scale = 1.0 / max_coverage if max_coverage > 0 else 1.0
+
+        # Apply gamma to see smaller values better
+        gamma = 0.15
+
+        def gray(fraction):
+            fraction = min(1.0, fraction * scale)
+            level = round(255 * fraction**gamma)
+            return (level, level, level)
+
+        points = []
+
+        for y, r in enumerate(rows):
+            for start, end in r:
+                sx, ex = mapx(start), mapx(end)
+                left, right = math.floor(sx), math.floor(ex)
+
+                if left == right:
+                    points.append((left, y, gray(ex - sx)))
+                    continue
+
+                # Partially covered pixels at the two extremities
+                points.append((left, y, gray(1.0 if sx == left else left + 1 - sx)))
+                points.append((right, y, gray(1.0 if ex == right else ex - right)))
+
+                # Fully covered pixels in between
+                points.extend((x, y, WHITE) for x in range(left + 1, right))
+
+        self.day.draw(points)
 
 
 class AOCDay11(AOCDay):
