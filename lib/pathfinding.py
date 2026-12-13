@@ -13,6 +13,7 @@ import time
 #   costonly: if True do not reconstruct paths, only return cost
 #   predsonly: if True do not reconstruct paths, only return predecessors dict
 #   progress: report progress info every second
+#   neighdist(p) => {...point:distance}: if specified, neighbours and distance are not used
 #
 # Returns equivalent paths ([[...point], ...]) and cost
 #
@@ -29,6 +30,7 @@ def astar(
     costonly=False,
     predsonly=False,
     progress=None,
+    neighdist=None,
 ):
     frontier = []
     heapq.heappush(frontier, (0, start))
@@ -38,6 +40,20 @@ def astar(
 
     st0 = time.time()
     need_path = not costonly
+
+    if neighdist:
+        cache = {}
+
+        def cached_neighdist(p):
+            if p not in cache:
+                cache[p] = neighdist(p)
+            return cache[p]
+
+        def neighbours(p):
+            return cached_neighdist(p).keys()
+
+        def distance(a, b):
+            return cached_neighdist(a)[b]
 
     def build_paths(point):
         open_paths = [[point]]
